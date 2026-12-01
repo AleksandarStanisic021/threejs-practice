@@ -567,9 +567,7 @@ function animate() {
   snowGeometry.attributes.position.needsUpdate = true;
 
   const cubeCycle = elapsed % 3.8;
-  const movementIsActive = cubeCycle < 2.35 || cubeCycle >= 3.05;
-
-  if (movementIsActive) {
+  {
     let moveX = 0;
     let moveZ = 0;
     if (cubeKeys.has("w")) moveZ -= 1;
@@ -609,20 +607,14 @@ function animate() {
     cubeJump = Math.sin(dodgeProgress * Math.PI * 4) * 0.07;
     cubeRotationZ = Math.sin(dodgeProgress * Math.PI * 6) * 0.18;
   } else if (cubeCycle < 2.85) {
-    const deathProgress = (cubeCycle - 2.35) / 0.5;
-    cubeScaleX = 0.38 + deathProgress * 0.1;
-    cubeScaleY = 0.38 * (1 - deathProgress);
-    cubeScaleZ = 0.38 + deathProgress * 0.1;
-    cubeRotationZ = deathProgress * Math.PI * 0.38;
-    cubeOpacity = 0.5 * (1 - deathProgress);
-  } else if (cubeCycle < 3.05) {
-    cubeOpacity = 0;
+    const hitProgress = (cubeCycle - 2.35) / 0.5;
+    cubeScaleX = 0.38 + Math.sin(hitProgress * Math.PI) * 0.12;
+    cubeScaleY = 0.38 - Math.sin(hitProgress * Math.PI) * 0.1;
+    cubeScaleZ = 0.38 + Math.sin(hitProgress * Math.PI) * 0.12;
+    cubeRotationZ = Math.sin(hitProgress * Math.PI) * 0.32;
   } else {
-    const respawnProgress = (cubeCycle - 3.05) / 0.75;
-    cubeScaleX = 0.38 * THREE.MathUtils.smoothstep(respawnProgress, 0, 1);
-    cubeScaleY = 0.38 * THREE.MathUtils.smoothstep(respawnProgress, 0, 1);
-    cubeScaleZ = 0.38 * THREE.MathUtils.smoothstep(respawnProgress, 0, 1);
-    cubeOpacity = 0.5 * THREE.MathUtils.smoothstep(respawnProgress, 0, 1);
+    const recoverProgress = (cubeCycle - 2.85) / 0.95;
+    cubeRotationZ = Math.sin(recoverProgress * Math.PI) * 0.08;
   }
 
   cube.position.set(
@@ -638,9 +630,7 @@ function animate() {
   cubeShadow.position.set(cubeX, cubeGround + 0.025, cubeZ);
   const shadowDistance = THREE.MathUtils.clamp(cubeJump / 1.05, 0, 1);
   cubeShadow.scale.setScalar(1 - shadowDistance * 0.42);
-  cubeShadow.material.opacity =
-    (cubeCycle < 2.35 ? 0.28 : 0.28 * (1 - Math.max(0, (cubeCycle - 2.35) / 0.5))) *
-    (1 - shadowDistance * 0.25);
+  cubeShadow.material.opacity = 0.28 * (1 - shadowDistance * 0.25);
 
   controls.update();
   renderer.render(scene, camera);
