@@ -487,6 +487,78 @@ const cubeShadow = new THREE.Mesh(
 cubeShadow.rotation.x = -Math.PI / 2;
 scene.add(cubeShadow);
 
+const enemyMaterial = new THREE.MeshBasicMaterial({ color: "#c92f45" });
+const enemyEyeMaterial = new THREE.MeshBasicMaterial({ color: "#ffdd75" });
+const enemyPupilMaterial = new THREE.MeshBasicMaterial({ color: "#250912" });
+const enemySpawns = [
+  new THREE.Vector2(-8, -8),
+  new THREE.Vector2(8, -7),
+  new THREE.Vector2(-8, 6),
+];
+const enemies = enemySpawns.map((spawn, index) => {
+  const enemy = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), enemyMaterial);
+  body.position.y = 0.575;
+  enemy.add(body);
+
+  for (const side of [-0.24, 0.24]) {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.04), enemyEyeMaterial);
+    eye.position.set(side, 0.82, 0.59);
+    enemy.add(eye);
+
+    const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.05), enemyPupilMaterial);
+    pupil.position.set(side, 0.82, 0.625);
+    enemy.add(pupil);
+  }
+
+  enemy.position.set(spawn.x, getTerrainHeight(spawn.x, spawn.y), spawn.y);
+  enemy.scale.setScalar(index === 1 ? 0.72 : 0.68);
+  enemy.userData.speed = 0.72 + index * 0.1;
+  enemy.userData.spawn = spawn.clone();
+  enemy.userData.explodeAt = 5 + Math.random() * 8;
+  enemy.userData.respawnAt = null;
+  scene.add(enemy);
+  return enemy;
+});
+
+const enemyExplosionEffects = [];
+const enemyFragmentGeometry = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+
+function createEnemyExplosion(enemy, elapsed) {
+  const origin = enemy.position.clone();
+
+  for (let i = 0; i < 10; i += 1) {
+    const fragmentMaterial = enemyMaterial.clone();
+    fragmentMaterial.transparent = true;
+    const fragment = new THREE.Mesh(
+      enemyFragmentGeometry,
+      fragmentMaterial,
+    );
+    fragment.position.set(
+      origin.x + (Math.random() - 0.5) * 0.5,
+      origin.y + 0.65 + Math.random() * 0.5,
+      origin.z + (Math.random() - 0.5) * 0.5,
+    );
+    scene.add(fragment);
+    enemyExplosionEffects.push({
+      mesh: fragment,
+      velocity: new THREE.Vector3(
+        (Math.random() - 0.5) * 3.2,
+        1.4 + Math.random() * 3,
+        (Math.random() - 0.5) * 3.2,
+      ),
+      startedAt: elapsed,
+      material: fragmentMaterial,
+    });
+  }
+
+  enemy.visible = false;
+  enemy.userData.respawnAt = elapsed + 1.8 + Math.random() * 1.8;
+}
+
+let cubeHitStart = -10;
+const cubeHitDuration = 0.85;
+
 const clock = new THREE.Clock();
 const cubeKeys = new Set();
 let cubePosition = new THREE.Vector2(0.35, -1.9);
@@ -584,6 +656,70 @@ function animate() {
     }
   }
 
+  const hitElapsed = elapsed - cubeHitStart;
+  if (hitElapsed >= 0 && hitElapsed < cubeHitDuration) {
+    cubeKeys.clear();
+  } else if (hitElapsed >= cubeHitDuration) {
+    if (cubeHitStart >= 0) {
+      cubePosition.set(0.35, -1.9);
+    }
+    cubeHitStart = -10;
+  }
+
+  enemies.forEach((enemy) => {
+    if (enemy.visible && elapsed >= enemy.userData.explodeAt) {
+      createEnemyExplosion(enemy, elapsed);
+    } else if (!enemy.visible && elapsed >= enemy.userData.respawnAt) {
+      const spawn = enemy.userData.spawn;
+      enemy.position.set(spawn.x, getTerrainHeight(spawn.x, spawn.y), spawn.y);
+      enemy.visible = true;
+      enemy.userData.explodeAt = elapsed + 5 + Math.random() * 8;
+      enemy.userData.respawnAt = null;
+    }
+  });
+
+  for (let i = enemyExplosionEffects.length - 1; i >= 0; i -= 1) {
+    const effect = enemyExplosionEffects[i];
+    const age = elapsed - effect.startedAt;
+
+    if (age >= 1.4) {
+      scene.remove(effect.mesh);
+      effect.material.dispose();
+      enemyExplosionEffects.splice(i, 1);
+      continue;
+    }
+
+    effect.velocity.y -= delta * 5;
+    effect.mesh.position.addScaledVector(effect.velocity, delta);
+    effect.mesh.rotation.x += delta * 7;
+    effect.mesh.rotation.y += delta * 9;
+    effect.material.opacity = 1 - age / 1.4;
+  }
+
+  if (hitElapsed < 0 || hitElapsed >= cubeHitDuration) {
+    enemies.forEach((enemy) => {
+      if (!enemy.visible) return;
+      const enemyX = enemy.position.x;
+      const enemyZ = enemy.position.z;
+      const toX = cubePosition.x - enemyX;
+      const toZ = cubePosition.y - enemyZ;
+      const distance = Math.hypot(toX, toZ);
+
+      if (distance > 0.04) {
+        const speed = enemy.userData.speed;
+        enemy.position.x += (toX / distance) * speed * delta;
+        enemy.position.z += (toZ / distance) * speed * delta;
+      }
+      enemy.position.y = getTerrainHeight(enemy.position.x, enemy.position.z);
+      enemy.rotation.y = Math.atan2(toX, toZ);
+      enemy.rotation.z = Math.sin(elapsed * 7 + enemy.userData.speed) * 0.08;
+
+      if (distance < 0.88) {
+        cubeHitStart = elapsed;
+      }
+    });
+  }
+
   const cubeX = cubePosition.x;
   const cubeZ = cubePosition.y;
   const cubeGround = getTerrainHeight(cubeX, cubeZ);
@@ -615,6 +751,15 @@ function animate() {
   } else {
     const recoverProgress = (cubeCycle - 2.85) / 0.95;
     cubeRotationZ = Math.sin(recoverProgress * Math.PI) * 0.08;
+  }
+
+  if (hitElapsed >= 0 && hitElapsed < cubeHitDuration) {
+    const crushProgress = hitElapsed / cubeHitDuration;
+    cubeScaleX = 0.38 + Math.sin(crushProgress * Math.PI) * 0.18;
+    cubeScaleY = 0.38 * (1 - Math.sin(crushProgress * Math.PI) * 0.58);
+    cubeScaleZ = 0.38 + Math.sin(crushProgress * Math.PI) * 0.18;
+    cubeRotationZ = Math.sin(crushProgress * Math.PI * 3) * 0.42;
+    cubeJump = Math.sin(crushProgress * Math.PI) * 0.18;
   }
 
   cube.position.set(
