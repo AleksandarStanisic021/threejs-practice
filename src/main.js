@@ -474,7 +474,38 @@ const material = new THREE.ShaderMaterial({
 
 const cube = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), material);
 scene.add(cube);
+
+const cubeShadow = new THREE.Mesh(
+  new THREE.CircleGeometry(0.9, 24),
+  new THREE.MeshBasicMaterial({
+    color: "#000000",
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  }),
+);
+cubeShadow.rotation.x = -Math.PI / 2;
+scene.add(cubeShadow);
+
 const clock = new THREE.Clock();
+const cubeKeys = new Set();
+let cubePosition = new THREE.Vector2(0.35, -1.9);
+
+window.addEventListener("keydown", (event) => {
+  const key = event.key.toLowerCase();
+  if (["w", "a", "s", "d"].includes(key)) {
+    cubeKeys.add(key);
+    event.preventDefault();
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  cubeKeys.delete(event.key.toLowerCase());
+});
+
+window.addEventListener("blur", () => {
+  cubeKeys.clear();
+});
 
 function resize() {
   const width = container.clientWidth;
@@ -534,6 +565,82 @@ function animate() {
     }
   }
   snowGeometry.attributes.position.needsUpdate = true;
+
+  const cubeCycle = elapsed % 3.8;
+  const movementIsActive = cubeCycle < 2.35 || cubeCycle >= 3.05;
+
+  if (movementIsActive) {
+    let moveX = 0;
+    let moveZ = 0;
+    if (cubeKeys.has("w")) moveZ -= 1;
+    if (cubeKeys.has("s")) moveZ += 1;
+    if (cubeKeys.has("a")) moveX -= 1;
+    if (cubeKeys.has("d")) moveX += 1;
+
+    if (moveX !== 0 || moveZ !== 0) {
+      const length = Math.hypot(moveX, moveZ);
+      cubePosition.x += (moveX / length) * delta * 2.1;
+      cubePosition.y += (moveZ / length) * delta * 2.1;
+      cubePosition.x = THREE.MathUtils.clamp(cubePosition.x, -9, 9);
+      cubePosition.y = THREE.MathUtils.clamp(cubePosition.y, -10, 8);
+    }
+  }
+
+  const cubeX = cubePosition.x;
+  const cubeZ = cubePosition.y;
+  const cubeGround = getTerrainHeight(cubeX, cubeZ);
+  let cubeJump = 0;
+  let cubeScaleX = 0.38;
+  let cubeScaleY = 0.38;
+  let cubeScaleZ = 0.38;
+  let cubeRotationZ = 0;
+  let cubeOpacity = 0.5;
+
+  if (cubeCycle < 0.58) {
+    const jumpProgress = cubeCycle / 0.58;
+    cubeJump = Math.sin(jumpProgress * Math.PI) * 1.05;
+    cubeRotationZ = Math.sin(jumpProgress * Math.PI * 2) * 0.28;
+  } else if (cubeCycle < 0.72) {
+    const landProgress = (cubeCycle - 0.58) / 0.14;
+    cubeScaleX = 0.38 + Math.sin(landProgress * Math.PI) * 0.09;
+    cubeScaleY = 0.38 - Math.sin(landProgress * Math.PI) * 0.09;
+  } else if (cubeCycle < 2.35) {
+    const dodgeProgress = (cubeCycle - 0.72) / 1.63;
+    cubeJump = Math.sin(dodgeProgress * Math.PI * 4) * 0.07;
+    cubeRotationZ = Math.sin(dodgeProgress * Math.PI * 6) * 0.18;
+  } else if (cubeCycle < 2.85) {
+    const deathProgress = (cubeCycle - 2.35) / 0.5;
+    cubeScaleX = 0.38 + deathProgress * 0.1;
+    cubeScaleY = 0.38 * (1 - deathProgress);
+    cubeScaleZ = 0.38 + deathProgress * 0.1;
+    cubeRotationZ = deathProgress * Math.PI * 0.38;
+    cubeOpacity = 0.5 * (1 - deathProgress);
+  } else if (cubeCycle < 3.05) {
+    cubeOpacity = 0;
+  } else {
+    const respawnProgress = (cubeCycle - 3.05) / 0.75;
+    cubeScaleX = 0.38 * THREE.MathUtils.smoothstep(respawnProgress, 0, 1);
+    cubeScaleY = 0.38 * THREE.MathUtils.smoothstep(respawnProgress, 0, 1);
+    cubeScaleZ = 0.38 * THREE.MathUtils.smoothstep(respawnProgress, 0, 1);
+    cubeOpacity = 0.5 * THREE.MathUtils.smoothstep(respawnProgress, 0, 1);
+  }
+
+  cube.position.set(
+    cubeX,
+    cubeGround + 0.323 * cubeScaleY / 0.38 + cubeJump,
+    cubeZ,
+  );
+  cube.scale.set(cubeScaleX, cubeScaleY, cubeScaleZ);
+  cube.rotation.z = cubeRotationZ;
+  cube.rotation.y = elapsed * 0.55;
+  material.opacity = cubeOpacity;
+
+  cubeShadow.position.set(cubeX, cubeGround + 0.025, cubeZ);
+  const shadowDistance = THREE.MathUtils.clamp(cubeJump / 1.05, 0, 1);
+  cubeShadow.scale.setScalar(1 - shadowDistance * 0.42);
+  cubeShadow.material.opacity =
+    (cubeCycle < 2.35 ? 0.28 : 0.28 * (1 - Math.max(0, (cubeCycle - 2.35) / 0.5))) *
+    (1 - shadowDistance * 0.25);
 
   controls.update();
   renderer.render(scene, camera);
