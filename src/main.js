@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import "./style.css";
 import vertexShader from "./shaders/vertex.glsl?raw";
 import fragmentShader from "./shaders/fragment.glsl?raw";
@@ -1087,6 +1088,61 @@ const enemies = enemySpawns.map(({ position, type, flying, robeColor }, index) =
   if (type === "gnome") return createGnome(position, index, robeColor);
   return createBug(position, index, flying);
 });
+
+const gnomeLoader = new FBXLoader();
+const gnomeEnemies = enemies.filter((enemy) => enemy.userData.kind === "gnome");
+if (gnomeEnemies.length > 0) {
+  gnomeLoader.load(
+    "/models/wizard-gnome.fbx",
+    (sourceModel) => {
+      sourceModel.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(sourceModel);
+      const size = bounds.getSize(new THREE.Vector3());
+      if (!Number.isFinite(size.y) || size.y <= 0) {
+        console.error("FBX model gnomova nema ispravne dimenzije.");
+        return;
+      }
+
+      const center = bounds.getCenter(new THREE.Vector3());
+      const scale = 1.9 / size.y;
+      sourceModel.scale.setScalar(scale);
+      sourceModel.position.set(
+        -center.x * scale,
+        -bounds.min.y * scale,
+        -center.z * scale,
+      );
+      sourceModel.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
+
+      gnomeEnemies.forEach((enemy) => {
+        const fallback = enemy.userData.bounceGroup;
+        const staffArm = enemy.userData.staffArm;
+        staffArm.removeFromParent();
+        fallback.traverse((object) => {
+          if (!(object instanceof THREE.Mesh)) return;
+          object.geometry.dispose();
+          if (Array.isArray(object.material)) {
+            object.material.forEach((material) => material.dispose());
+          } else {
+            object.material.dispose();
+          }
+        });
+        fallback.clear();
+        fallback.add(sourceModel.clone(true), staffArm);
+        enemy.userData.legPivots = [];
+        enemy.userData.loadedModel = fallback.children[0];
+      });
+    },
+    undefined,
+    (error) => {
+      console.error("Nije moguće učitati FBX model gnomova.", error);
+    },
+  );
+}
 
 const enemyExplosionEffects = [];
 const enemyFragmentGeometry = new THREE.BoxGeometry(0.24, 0.24, 0.24);
