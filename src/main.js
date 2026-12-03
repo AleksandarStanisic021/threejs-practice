@@ -16,6 +16,11 @@ if (!(container instanceof HTMLElement)) {
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#040423");
 
+const modelFillLight = new THREE.HemisphereLight("#ffffff", "#526078", 2);
+const modelKeyLight = new THREE.DirectionalLight("#fff4dd", 2.5);
+modelKeyLight.position.set(-4, 8, 6);
+scene.add(modelFillLight, modelKeyLight);
+
 const camera = new THREE.PerspectiveCamera(
   45,
   container.clientWidth / container.clientHeight,
@@ -1105,6 +1110,8 @@ if (gnomeEnemies.length > 0) {
 
       const center = bounds.getCenter(new THREE.Vector3());
       const scale = 1.9 / size.y;
+      const modelWidth = size.x * scale;
+      const modelDepth = size.z * scale;
       sourceModel.scale.setScalar(scale);
       sourceModel.position.set(
         -center.x * scale,
@@ -1133,7 +1140,57 @@ if (gnomeEnemies.length > 0) {
         });
         fallback.clear();
         fallback.add(sourceModel.clone(true), staffArm);
-        enemy.userData.legPivots = [];
+
+        const limbMaterial = new THREE.MeshBasicMaterial({ color: "#49333b" });
+        const robeMaterial = new THREE.MeshBasicMaterial({
+          color: enemy.userData.shellColor,
+        });
+        const limbFrontZ = Math.min(modelDepth * 0.5, 0.32) + 0.035;
+        const legSpacing = Math.min(modelWidth * 0.17, 0.2);
+        const legPivots = [-1, 1].map((side) => {
+          const pivot = new THREE.Group();
+          pivot.position.set(side * legSpacing, 0.38, limbFrontZ);
+
+          const leg = new THREE.Mesh(
+            new THREE.CapsuleGeometry(0.065, 0.18, 4, 8),
+            limbMaterial,
+          );
+          leg.position.y = -0.12;
+          pivot.add(leg);
+
+          const boot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 9, 7),
+            limbMaterial,
+          );
+          boot.position.set(0, -0.3, 0.055);
+          boot.scale.set(0.9, 0.6, 1.35);
+          pivot.add(boot);
+          fallback.add(pivot);
+          return { mesh: pivot, phase: side < 0 ? 0 : Math.PI };
+        });
+
+        const freeArm = new THREE.Group();
+        freeArm.position.set(-Math.min(modelWidth * 0.3, 0.38), 1.02, limbFrontZ);
+        const sleeve = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.085, 0.2, 4, 8),
+          robeMaterial,
+        );
+        sleeve.position.y = -0.13;
+        freeArm.add(sleeve);
+
+        const hand = new THREE.Mesh(
+          new THREE.SphereGeometry(0.085, 8, 6),
+          limbMaterial,
+        );
+        hand.position.set(0, -0.33, 0.025);
+        freeArm.add(hand);
+        fallback.add(freeArm);
+
+        enemy.userData.legPivots = legPivots;
+        enemy.userData.armPivots = [
+          { mesh: freeArm, phase: 0 },
+          { mesh: staffArm, phase: Math.PI },
+        ];
         enemy.userData.loadedModel = fallback.children[0];
       });
     },
@@ -1211,6 +1268,7 @@ const cubeHitDuration = 0.85;
 const clock = new THREE.Clock();
 const cubeKeys = new Set();
 let cubePosition = new THREE.Vector2(0.35, -1.9);
+let cubeFacingAngle = 0;
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
@@ -1301,6 +1359,13 @@ function animate() {
       cubePosition.y += (moveZ / length) * delta * 2.1;
       cubePosition.x = THREE.MathUtils.clamp(cubePosition.x, -9, 9);
       cubePosition.y = THREE.MathUtils.clamp(cubePosition.y, -10, 8);
+
+      const targetFacing = Math.atan2(moveX, moveZ);
+      const angleDelta = Math.atan2(
+        Math.sin(targetFacing - cubeFacingAngle),
+        Math.cos(targetFacing - cubeFacingAngle),
+      );
+      cubeFacingAngle += angleDelta * (1 - Math.exp(-10 * delta));
     }
   }
 
@@ -1323,11 +1388,12 @@ function animate() {
       });
 
       if (enemy.userData.kind === "gnome") {
+        const gaitPhase = elapsed * 10 + enemy.userData.floatOffset;
         enemy.userData.legPivots.forEach(({ mesh, phase }) => {
-          mesh.rotation.x = Math.sin(elapsed * 10 + phase) * 0.42;
+          mesh.rotation.x = Math.sin(gaitPhase + phase) * 0.42;
         });
         enemy.userData.armPivots.forEach(({ mesh, phase }) => {
-          mesh.rotation.x = Math.sin(elapsed * 10 + phase) * 0.16;
+          mesh.rotation.x = Math.sin(gaitPhase + phase) * 0.38;
         });
 
         const attackAge = elapsed - enemy.userData.attackStartedAt;
@@ -1336,7 +1402,8 @@ function animate() {
         if (attackAge >= 0 && attackAge < 0.8) {
           const attackProgress = attackAge / 0.8;
           enemy.userData.staffArm.rotation.x =
-            -Math.sin(attackProgress * Math.PI) * 1.15;
+            Math.sin(gaitPhase + Math.PI) * 0.38 -
+            Math.sin(attackProgress * Math.PI) * 1.15;
         } else if (attackAge >= 0.8) {
           enemy.userData.attackStartedAt = -10;
         }
@@ -1504,7 +1571,7 @@ function animate() {
   );
   cube.scale.set(cubeScaleX, cubeScaleY, cubeScaleZ);
   cube.rotation.z = cubeRotationZ;
-  cube.rotation.y = elapsed * 0.55;
+  cube.rotation.y = cubeFacingAngle;
 
   cubeShadow.position.set(cubeX, cubeGround + 0.025, cubeZ);
   const shadowDistance = THREE.MathUtils.clamp(cubeJump / 1.05, 0, 1);
