@@ -550,6 +550,33 @@ function addBugLeg(bug, start, end) {
   return pivot;
 }
 
+function registerEnemy(enemy, spawn, index, {
+  flying,
+  color,
+  speed,
+  hitRadius,
+  kind,
+}) {
+  enemy.position.set(
+    spawn.x,
+    getTerrainHeight(spawn.x, spawn.y) + (flying ? 1.7 : 0),
+    spawn.y,
+  );
+  enemy.userData.speed = speed;
+  enemy.userData.spawn = spawn.clone();
+  enemy.userData.floatOffset = index * 2.1;
+  enemy.userData.flying = flying;
+  enemy.userData.wings = enemy.userData.wings || [];
+  enemy.userData.legs = enemy.userData.legs || [];
+  enemy.userData.shellColor = color;
+  enemy.userData.hitRadius = hitRadius;
+  enemy.userData.kind = kind;
+  enemy.userData.explodeAt = 5 + Math.random() * 8;
+  enemy.userData.respawnAt = null;
+  scene.add(enemy);
+  return enemy;
+}
+
 function createBug(spawn, index, flying) {
   const enemy = new THREE.Group();
   const shellColor = bugShellColors[index % bugShellColors.length];
@@ -629,34 +656,174 @@ function createBug(spawn, index, flying) {
     }
   }
 
-  const spawnHeight = getTerrainHeight(spawn.x, spawn.y) + (flying ? 1.7 : 0);
-  enemy.position.set(spawn.x, spawnHeight, spawn.y);
   enemy.scale.setScalar(flying ? 0.72 : 0.78);
-  enemy.userData.speed = flying ? 0.72 + index * 0.08 : 0.48 + index * 0.05;
-  enemy.userData.spawn = spawn.clone();
-  enemy.userData.floatOffset = index * 2.1;
-  enemy.userData.flying = flying;
   enemy.userData.wings = wings;
   enemy.userData.legs = legs;
-  enemy.userData.shellColor = shellColor;
-  enemy.userData.hitRadius = flying ? 0.95 : 0.85;
-  enemy.userData.explodeAt = 5 + Math.random() * 8;
-  enemy.userData.respawnAt = null;
-  scene.add(enemy);
-  return enemy;
+  return registerEnemy(enemy, spawn, index, {
+    flying,
+    color: shellColor,
+    speed: flying ? 0.72 + index * 0.08 : 0.48 + index * 0.05,
+    hitRadius: flying ? 0.95 : 0.85,
+    kind: "bug",
+  });
+}
+
+function createHopper(spawn, index) {
+  const enemy = new THREE.Group();
+  const hopper = new THREE.Group();
+  const bodyMaterial = new THREE.MeshBasicMaterial({ color: "#ee7650" });
+  const bellyMaterial = new THREE.MeshBasicMaterial({ color: "#ffe0a0" });
+  const eyeWhiteMaterial = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
+  const pupilMaterial = new THREE.MeshBasicMaterial({ color: "#282038" });
+
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(0.52, 16, 12),
+    bodyMaterial,
+  );
+  body.position.set(0, 0.64, 0.02);
+  body.scale.set(1, 0.82, 0.88);
+  hopper.add(body);
+
+  const belly = new THREE.Mesh(
+    new THREE.SphereGeometry(0.34, 14, 10),
+    bellyMaterial,
+  );
+  belly.position.set(0, 0.48, 0.37);
+  belly.scale.set(0.85, 0.82, 0.38);
+  hopper.add(belly);
+
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.17, 12, 10),
+      eyeWhiteMaterial,
+    );
+    eye.position.set(side * 0.18, 0.9, 0.42);
+    hopper.add(eye);
+
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 10, 8),
+      pupilMaterial,
+    );
+    pupil.position.set(side * 0.18, 0.89, 0.565);
+    hopper.add(pupil);
+
+    const foot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.2, 10, 8),
+      bellyMaterial,
+    );
+    foot.position.set(side * 0.26, 0.12, 0.22);
+    foot.scale.set(1, 0.58, 1.25);
+    hopper.add(foot);
+
+    const arm = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 10, 8),
+      bodyMaterial,
+    );
+    arm.position.set(side * 0.47, 0.54, 0.08);
+    arm.scale.set(0.75, 1.1, 0.78);
+    hopper.add(arm);
+
+    const brow = new THREE.Mesh(
+      new THREE.BoxGeometry(0.25, 0.055, 0.045),
+      pupilMaterial,
+    );
+    brow.position.set(side * 0.18, 1.1, 0.43);
+    brow.rotation.z = side * -0.12;
+    hopper.add(brow);
+  }
+
+  const mouth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.2, 0.035, 0.025),
+    pupilMaterial,
+  );
+  mouth.position.set(0, 0.37, 0.67);
+  hopper.add(mouth);
+
+  enemy.add(hopper);
+  enemy.userData.bounceGroup = hopper;
+  enemy.scale.setScalar(0.78);
+  return registerEnemy(enemy, spawn, index, {
+    flying: false,
+    color: "#ee7650",
+    speed: 0.66,
+    hitRadius: 0.9,
+    kind: "hopper",
+  });
+}
+
+function createFloater(spawn, index) {
+  const enemy = new THREE.Group();
+  const bodyMaterial = new THREE.MeshBasicMaterial({ color: "#7060d7" });
+  const eyeWhiteMaterial = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
+  const pupilMaterial = new THREE.MeshBasicMaterial({ color: "#25213d" });
+  const floater = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.55, 1),
+    bodyMaterial,
+  );
+  body.position.y = 0.65;
+  body.scale.set(1, 0.92, 0.86);
+  floater.add(body);
+
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 12, 10),
+      eyeWhiteMaterial,
+    );
+    eye.position.set(side * 0.18, 0.78, 0.43);
+    floater.add(eye);
+
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 10, 8),
+      pupilMaterial,
+    );
+    pupil.position.set(side * 0.18, 0.77, 0.57);
+    floater.add(pupil);
+
+    const fin = new THREE.Mesh(
+      new THREE.ConeGeometry(0.15, 0.38, 6),
+      bodyMaterial,
+    );
+    fin.position.set(side * 0.46, 0.67, -0.08);
+    fin.rotation.z = side * -Math.PI / 2;
+    floater.add(fin);
+  }
+
+  const crest = new THREE.Mesh(
+    new THREE.ConeGeometry(0.16, 0.36, 7),
+    new THREE.MeshBasicMaterial({ color: "#f6ca52" }),
+  );
+  crest.position.set(0, 1.15, -0.02);
+  floater.add(crest);
+
+  enemy.add(floater);
+  enemy.userData.bounceGroup = floater;
+  enemy.scale.setScalar(0.8);
+  return registerEnemy(enemy, spawn, index, {
+    flying: true,
+    color: "#7060d7",
+    speed: 0.82,
+    hitRadius: 0.95,
+    kind: "floater",
+  });
 }
 
 const enemySpawns = [
-  { position: new THREE.Vector2(-8, -8), flying: true },
-  { position: new THREE.Vector2(8, -7), flying: true },
-  { position: new THREE.Vector2(-8, 6), flying: true },
-  { position: new THREE.Vector2(-7, -2), flying: false },
-  { position: new THREE.Vector2(7, 2), flying: false },
-  { position: new THREE.Vector2(1, 7), flying: false },
+  { position: new THREE.Vector2(-8, -8), type: "bug", flying: true },
+  { position: new THREE.Vector2(8, -7), type: "bug", flying: true },
+  { position: new THREE.Vector2(-8, 6), type: "bug", flying: true },
+  { position: new THREE.Vector2(-7, -2), type: "bug", flying: false },
+  { position: new THREE.Vector2(7, 2), type: "bug", flying: false },
+  { position: new THREE.Vector2(1, 7), type: "bug", flying: false },
+  { position: new THREE.Vector2(5, -4), type: "hopper" },
+  { position: new THREE.Vector2(0, -9), type: "floater" },
 ];
-const enemies = enemySpawns.map(({ position, flying }, index) =>
-  createBug(position, index, flying),
-);
+const enemies = enemySpawns.map(({ position, type, flying }, index) => {
+  if (type === "hopper") return createHopper(position, index);
+  if (type === "floater") return createFloater(position, index);
+  return createBug(position, index, flying);
+});
 
 const enemyExplosionEffects = [];
 const enemyFragmentGeometry = new THREE.BoxGeometry(0.24, 0.24, 0.24);
@@ -811,6 +978,14 @@ function animate() {
       enemy.userData.legs.forEach(({ mesh, phase }) => {
         mesh.rotation.y = Math.sin(elapsed * legSpeed + phase) * legSwing;
       });
+
+      if (enemy.userData.bounceGroup) {
+        const bounceSpeed = enemy.userData.kind === "hopper" ? 5 : 2.8;
+        const bounceHeight = enemy.userData.kind === "hopper" ? 0.24 : 0.1;
+        enemy.userData.bounceGroup.position.y =
+          Math.abs(Math.sin(elapsed * bounceSpeed + enemy.userData.floatOffset)) *
+          bounceHeight;
+      }
     }
 
     enemy.userData.wings.forEach(({ mesh, side }) => {
