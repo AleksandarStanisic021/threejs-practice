@@ -475,6 +475,42 @@ const material = new THREE.ShaderMaterial({
 const cube = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), material);
 scene.add(cube);
 
+const cubeEyeMaterial = new THREE.MeshBasicMaterial({ color: "#f7fbff" });
+const cubePupilMaterial = new THREE.MeshBasicMaterial({ color: "#54d6e8" });
+const cubePupilCoreMaterial = new THREE.MeshBasicMaterial({ color: "#151b3a" });
+const cubeBrowMaterial = new THREE.MeshBasicMaterial({ color: "#5b3b25" });
+
+for (const side of [-0.38, 0.38]) {
+  const eye = new THREE.Mesh(
+    new THREE.CircleGeometry(0.32, 24),
+    cubeEyeMaterial,
+  );
+  eye.position.set(side, 0.22, 0.855);
+  cube.add(eye);
+
+  const pupil = new THREE.Mesh(
+    new THREE.CircleGeometry(0.13, 20),
+    cubePupilMaterial,
+  );
+  pupil.position.set(side, 0.22, 0.865);
+  cube.add(pupil);
+
+  const pupilCore = new THREE.Mesh(
+    new THREE.CircleGeometry(0.06, 16),
+    cubePupilCoreMaterial,
+  );
+  pupilCore.position.set(side, 0.22, 0.875);
+  cube.add(pupilCore);
+
+  const eyebrow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.065, 0.025),
+    cubeBrowMaterial,
+  );
+  eyebrow.position.set(side, 0.68, 0.875);
+  eyebrow.rotation.z = side < 0 ? -0.18 : 0.18;
+  cube.add(eyebrow);
+}
+
 const cubeShadow = new THREE.Mesh(
   new THREE.CircleGeometry(0.9, 24),
   new THREE.MeshBasicMaterial({
