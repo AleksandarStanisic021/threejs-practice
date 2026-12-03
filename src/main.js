@@ -819,6 +819,12 @@ function createGnome(spawn, index, robeColor) {
   const eyeWhiteMaterial = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
   const pupilMaterial = new THREE.MeshBasicMaterial({ color: "#29243a" });
   const brassMaterial = new THREE.MeshBasicMaterial({ color: "#f2c65d" });
+  const goggleMaterial = new THREE.MeshBasicMaterial({
+    color: "#a9e3eb",
+    transparent: true,
+    opacity: 0.4,
+    depthWrite: false,
+  });
   const spellMaterial = new THREE.MeshBasicMaterial({ color: "#ff71e8" });
 
   const robe = new THREE.Mesh(
@@ -834,6 +840,30 @@ function createGnome(spawn, index, robeColor) {
   );
   belt.position.y = 0.4;
   gnome.add(belt);
+
+  const robeHem = new THREE.Mesh(
+    new THREE.TorusGeometry(0.34, 0.035, 6, 14),
+    brassMaterial,
+  );
+  robeHem.rotation.x = Math.PI / 2;
+  robeHem.position.y = 0.21;
+  gnome.add(robeHem);
+
+  const buckle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.1, 0.1, 0.04, 8),
+    brassMaterial,
+  );
+  buckle.rotation.x = Math.PI / 2;
+  buckle.position.set(0, 0.4, 0.32);
+  gnome.add(buckle);
+
+  const pouch = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 9, 7),
+    bootMaterial,
+  );
+  pouch.position.set(0.27, 0.37, 0.08);
+  pouch.scale.set(1, 0.85, 0.7);
+  gnome.add(pouch);
 
   const head = new THREE.Mesh(
     new THREE.SphereGeometry(0.29, 14, 12),
@@ -864,7 +894,38 @@ function createGnome(spawn, index, robeColor) {
     );
     pupil.position.set(side * 0.105, 1.1, 0.36);
     gnome.add(pupil);
+
+    const goggleFrame = new THREE.Mesh(
+      new THREE.TorusGeometry(0.105, 0.024, 6, 12),
+      brassMaterial,
+    );
+    goggleFrame.position.set(side * 0.105, 1.1, 0.37);
+    gnome.add(goggleFrame);
+
+    const goggleLens = new THREE.Mesh(
+      new THREE.SphereGeometry(0.082, 9, 7),
+      goggleMaterial,
+    );
+    goggleLens.position.set(side * 0.105, 1.1, 0.355);
+    goggleLens.scale.z = 0.28;
+    gnome.add(goggleLens);
+
+    const shoulderPad = new THREE.Mesh(
+      new THREE.SphereGeometry(0.19, 9, 7),
+      brassMaterial,
+    );
+    shoulderPad.position.set(side * 0.33, 0.91, -0.02);
+    shoulderPad.scale.set(1, 0.72, 0.86);
+    gnome.add(shoulderPad);
   }
+
+  const goggleBridge = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 0.12, 6),
+    brassMaterial,
+  );
+  goggleBridge.rotation.z = Math.PI / 2;
+  goggleBridge.position.set(0, 1.1, 0.37);
+  gnome.add(goggleBridge);
 
   const nose = new THREE.Mesh(
     new THREE.SphereGeometry(0.105, 10, 8),
@@ -895,6 +956,20 @@ function createGnome(spawn, index, robeColor) {
   );
   hat.position.y = 1.67;
   gnome.add(hat);
+
+  const hatBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.31, 0.31, 0.06, 8),
+    brassMaterial,
+  );
+  hatBand.position.y = 1.43;
+  gnome.add(hatBand);
+
+  const hatTip = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 8, 6),
+    brassMaterial,
+  );
+  hatTip.position.y = 1.99;
+  gnome.add(hatTip);
 
   const legPivots = [];
   for (const side of [-1, 1]) {
@@ -1200,6 +1275,8 @@ function animate() {
         });
 
         const attackAge = elapsed - enemy.userData.attackStartedAt;
+        const gemPulse = 1 + (0.5 + 0.5 * Math.sin(elapsed * 8)) * 0.18;
+        enemy.userData.staffGem.scale.setScalar(gemPulse);
         if (attackAge >= 0 && attackAge < 0.8) {
           const attackProgress = attackAge / 0.8;
           enemy.userData.staffArm.rotation.x =
