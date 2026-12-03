@@ -464,12 +464,9 @@ scene.add(snow);
 const material = new THREE.ShaderMaterial({
   vertexShader,
   fragmentShader,
-  transparent: true,
-  depthWrite: false,
+  transparent: false,
+  depthWrite: true,
   side: THREE.DoubleSide,
-  uniforms: {
-    uTime: { value: 0 },
-  },
 });
 
 const cube = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 1.7), material);
@@ -735,7 +732,6 @@ window.addEventListener("resize", resize);
 function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
-  material.uniforms.uTime.value = elapsed;
 
   const cycleDuration = 32;
   const phase = (elapsed % cycleDuration) / cycleDuration;
@@ -890,7 +886,6 @@ function animate() {
   let cubeScaleY = 0.38;
   let cubeScaleZ = 0.38;
   let cubeRotationZ = 0;
-  let cubeOpacity = 0.5;
 
   if (cubeCycle < 0.58) {
     const jumpProgress = cubeCycle / 0.58;
@@ -932,7 +927,6 @@ function animate() {
   cube.scale.set(cubeScaleX, cubeScaleY, cubeScaleZ);
   cube.rotation.z = cubeRotationZ;
   cube.rotation.y = elapsed * 0.55;
-  material.opacity = cubeOpacity;
 
   cubeShadow.position.set(cubeX, cubeGround + 0.025, cubeZ);
   const shadowDistance = THREE.MathUtils.clamp(cubeJump / 1.05, 0, 1);

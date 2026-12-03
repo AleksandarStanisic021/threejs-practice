@@ -1,5 +1,3 @@
-uniform float uTime;
-
 varying vec3 vPosition;
 varying vec3 vNormal;
 
@@ -76,21 +74,38 @@ float snoise(vec3 v) {
   ));
 }
 
-void main() {
-  vec3 samplePosition = vPosition * 2.2 + vec3(0.0, uTime * 0.12, 0.0);
-  float noise = snoise(samplePosition) * 0.5 + 0.5;
-  float detail = snoise(samplePosition * 2.0 + 7.4) * 0.5 + 0.5;
-  float pattern = clamp(noise * 0.78 + detail * 0.22, 0.0, 1.0);
+float hash(vec3 p) {
+  p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
 
-  vec3 deepBlue = vec3(0.025, 0.055, 0.28);
-  vec3 cyan = vec3(0.04, 0.72, 0.92);
-  vec3 violet = vec3(0.55, 0.16, 0.88);
-  vec3 orange = vec3(1.0, 0.32, 0.06);
-  vec3 color = mix(deepBlue, cyan, smoothstep(0.18, 0.72, pattern));
-  color = mix(color, violet, smoothstep(0.68, 0.96, pattern) * 0.65);
-  color = mix(color, orange, smoothstep(0.82, 0.99, pattern) * 0.3);
+void main() {
+  float noise = snoise(vPosition * 4.0) * 0.5 + 0.5;
+  float detail = snoise(vPosition * 13.0 + 4.7) * 0.5 + 0.5;
+  vec3 color = mix(
+    vec3(0.88, 0.47, 0.025),
+    vec3(1.0, 0.84, 0.13),
+    smoothstep(0.18, 0.82, noise)
+  );
+  color = mix(color, vec3(1.0, 0.69, 0.035), detail * 0.22);
+
+  vec3 poreCell = floor(vPosition * 8.5);
+  vec3 poreLocal = fract(vPosition * 8.5);
+  vec3 poreCenter = vec3(
+    0.15 + hash(poreCell + vec3(1.0, 0.0, 0.0)) * 0.7,
+    0.15 + hash(poreCell + vec3(0.0, 1.0, 0.0)) * 0.7,
+    0.15 + hash(poreCell + vec3(0.0, 0.0, 1.0)) * 0.7
+  );
+  float poreRadius = mix(0.12, 0.21, hash(poreCell + vec3(3.7)));
+  float pore = 1.0 - smoothstep(
+    poreRadius * 0.55,
+    poreRadius,
+    distance(poreLocal, poreCenter)
+  );
+  color = mix(color, vec3(0.57, 0.32, 0.025), pore * 0.68);
 
   vec3 lightDirection = normalize(vec3(-0.45, 0.8, 0.65));
   float lighting = 0.38 + 0.62 * max(dot(normalize(vNormal), lightDirection), 0.0);
-  gl_FragColor = vec4(color * lighting, 0.5);
+  gl_FragColor = vec4(color * lighting, 1.0);
 }
