@@ -809,6 +809,191 @@ function createFloater(spawn, index) {
   });
 }
 
+function createGnome(spawn, index, robeColor) {
+  const enemy = new THREE.Group();
+  const gnome = new THREE.Group();
+  const robeMaterial = new THREE.MeshBasicMaterial({ color: robeColor });
+  const skinMaterial = new THREE.MeshBasicMaterial({ color: "#f0b37b" });
+  const beardMaterial = new THREE.MeshBasicMaterial({ color: "#d9c6a0" });
+  const bootMaterial = new THREE.MeshBasicMaterial({ color: "#49333b" });
+  const eyeWhiteMaterial = new THREE.MeshBasicMaterial({ color: "#fffdf2" });
+  const pupilMaterial = new THREE.MeshBasicMaterial({ color: "#29243a" });
+  const brassMaterial = new THREE.MeshBasicMaterial({ color: "#f2c65d" });
+  const spellMaterial = new THREE.MeshBasicMaterial({ color: "#ff71e8" });
+
+  const robe = new THREE.Mesh(
+    new THREE.ConeGeometry(0.42, 0.78, 8),
+    robeMaterial,
+  );
+  robe.position.y = 0.58;
+  gnome.add(robe);
+
+  const belt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.31, 0.31, 0.1, 10),
+    brassMaterial,
+  );
+  belt.position.y = 0.4;
+  gnome.add(belt);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.29, 14, 12),
+    skinMaterial,
+  );
+  head.position.set(0, 1.08, 0.03);
+  gnome.add(head);
+
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 10, 8),
+      skinMaterial,
+    );
+    ear.position.set(side * 0.29, 1.08, 0.02);
+    ear.scale.set(1, 0.72, 0.55);
+    gnome.add(ear);
+
+    const eye = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 10, 8),
+      eyeWhiteMaterial,
+    );
+    eye.position.set(side * 0.105, 1.1, 0.28);
+    gnome.add(eye);
+
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 8, 6),
+      pupilMaterial,
+    );
+    pupil.position.set(side * 0.105, 1.1, 0.36);
+    gnome.add(pupil);
+  }
+
+  const nose = new THREE.Mesh(
+    new THREE.SphereGeometry(0.105, 10, 8),
+    skinMaterial,
+  );
+  nose.position.set(0, 1.02, 0.34);
+  nose.scale.set(1, 0.85, 0.9);
+  gnome.add(nose);
+
+  const beard = new THREE.Mesh(
+    new THREE.ConeGeometry(0.24, 0.4, 7),
+    beardMaterial,
+  );
+  beard.position.set(0, 0.78, 0.21);
+  beard.rotation.z = Math.PI;
+  gnome.add(beard);
+
+  const hatBrim = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.4, 0.08, 10),
+    robeMaterial,
+  );
+  hatBrim.position.y = 1.34;
+  gnome.add(hatBrim);
+
+  const hat = new THREE.Mesh(
+    new THREE.ConeGeometry(0.31, 0.62, 8),
+    robeMaterial,
+  );
+  hat.position.y = 1.67;
+  gnome.add(hat);
+
+  const legPivots = [];
+  for (const side of [-1, 1]) {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(side * 0.16, 0.32, 0);
+
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.075, 0.09, 0.3, 7),
+      bootMaterial,
+    );
+    leg.position.y = -0.13;
+    legPivot.add(leg);
+
+    const boot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 9, 7),
+      bootMaterial,
+    );
+    boot.position.set(0, -0.28, 0.07);
+    boot.scale.set(1, 0.65, 1.35);
+    legPivot.add(boot);
+    gnome.add(legPivot);
+    legPivots.push({ mesh: legPivot, phase: side === -1 ? 0 : Math.PI });
+  }
+
+  const armPivots = [];
+  let staffGem;
+  for (const side of [-1, 1]) {
+    const armPivot = new THREE.Group();
+    armPivot.position.set(side * 0.3, 0.85, 0.02);
+
+    const arm = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 9, 7),
+      robeMaterial,
+    );
+    arm.position.set(side * 0.13, -0.12, 0.04);
+    arm.scale.set(0.8, 1.6, 0.8);
+    armPivot.add(arm);
+
+    const hand = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 8, 6),
+      skinMaterial,
+    );
+    hand.position.set(side * 0.17, -0.25, 0.08);
+    armPivot.add(hand);
+
+    if (side === 1) {
+      const staff = new THREE.Group();
+      staff.position.set(0.17, -0.14, 0.08);
+
+      const staffPole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.055, 1.15, 7),
+        bootMaterial,
+      );
+      staffPole.position.y = 0.22;
+      staff.add(staffPole);
+
+      staffGem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.16, 1),
+        spellMaterial,
+      );
+      staffGem.position.y = 0.84;
+      staff.add(staffGem);
+
+      const gemGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.23, 10, 8),
+        new THREE.MeshBasicMaterial({
+          color: "#ff9af1",
+          transparent: true,
+          opacity: 0.32,
+          depthWrite: false,
+        }),
+      );
+      gemGlow.position.copy(staffGem.position);
+      staff.add(gemGlow);
+      armPivot.add(staff);
+      enemy.userData.staffArm = armPivot;
+    }
+
+    gnome.add(armPivot);
+    armPivots.push({ mesh: armPivot, phase: side === -1 ? 0 : Math.PI });
+  }
+
+  enemy.add(gnome);
+  enemy.userData.bounceGroup = gnome;
+  enemy.userData.legPivots = legPivots;
+  enemy.userData.armPivots = armPivots;
+  enemy.userData.staffGem = staffGem;
+  enemy.userData.attackStartedAt = -10;
+  enemy.userData.nextAttackAt = 2 + index * 0.35;
+  enemy.scale.setScalar(0.72);
+  return registerEnemy(enemy, spawn, index, {
+    flying: false,
+    color: robeColor,
+    speed: 0.58,
+    hitRadius: 0.82,
+    kind: "gnome",
+  });
+}
+
 const enemySpawns = [
   { position: new THREE.Vector2(-8, -8), type: "bug", flying: true },
   { position: new THREE.Vector2(8, -7), type: "bug", flying: true },
@@ -818,15 +1003,42 @@ const enemySpawns = [
   { position: new THREE.Vector2(1, 7), type: "bug", flying: false },
   { position: new THREE.Vector2(5, -4), type: "hopper" },
   { position: new THREE.Vector2(0, -9), type: "floater" },
+  { position: new THREE.Vector2(4, 7), type: "gnome", robeColor: "#4b8cbf" },
+  { position: new THREE.Vector2(-3, -8), type: "gnome", robeColor: "#ad5b9e" },
 ];
-const enemies = enemySpawns.map(({ position, type, flying }, index) => {
+const enemies = enemySpawns.map(({ position, type, flying, robeColor }, index) => {
   if (type === "hopper") return createHopper(position, index);
   if (type === "floater") return createFloater(position, index);
+  if (type === "gnome") return createGnome(position, index, robeColor);
   return createBug(position, index, flying);
 });
 
 const enemyExplosionEffects = [];
 const enemyFragmentGeometry = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+const gnomeSpells = [];
+const gnomeSpellCoreGeometry = new THREE.SphereGeometry(0.12, 12, 10);
+const gnomeSpellCoreMaterial = new THREE.MeshBasicMaterial({ color: "#ff70e8" });
+const gnomeSpellGlowMaterial = new THREE.MeshBasicMaterial({
+  color: "#ffb2f3",
+  transparent: true,
+  opacity: 0.38,
+  depthWrite: false,
+});
+
+function launchGnomeSpell(gnome, elapsed) {
+  const origin = gnome.userData.staffGem.getWorldPosition(new THREE.Vector3());
+  const spell = new THREE.Group();
+  spell.add(new THREE.Mesh(gnomeSpellCoreGeometry, gnomeSpellCoreMaterial));
+
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 10, 8),
+    gnomeSpellGlowMaterial,
+  );
+  spell.add(glow);
+  spell.position.copy(origin);
+  scene.add(spell);
+  gnomeSpells.push({ mesh: spell, startedAt: elapsed });
+}
 
 function createEnemyExplosion(enemy, elapsed) {
   const origin = enemy.position.clone();
@@ -979,9 +1191,29 @@ function animate() {
         mesh.rotation.y = Math.sin(elapsed * legSpeed + phase) * legSwing;
       });
 
+      if (enemy.userData.kind === "gnome") {
+        enemy.userData.legPivots.forEach(({ mesh, phase }) => {
+          mesh.rotation.x = Math.sin(elapsed * 10 + phase) * 0.42;
+        });
+        enemy.userData.armPivots.forEach(({ mesh, phase }) => {
+          mesh.rotation.x = Math.sin(elapsed * 10 + phase) * 0.16;
+        });
+
+        const attackAge = elapsed - enemy.userData.attackStartedAt;
+        if (attackAge >= 0 && attackAge < 0.8) {
+          const attackProgress = attackAge / 0.8;
+          enemy.userData.staffArm.rotation.x =
+            -Math.sin(attackProgress * Math.PI) * 1.15;
+        } else if (attackAge >= 0.8) {
+          enemy.userData.attackStartedAt = -10;
+        }
+      }
+
       if (enemy.userData.bounceGroup) {
-        const bounceSpeed = enemy.userData.kind === "hopper" ? 5 : 2.8;
-        const bounceHeight = enemy.userData.kind === "hopper" ? 0.24 : 0.1;
+        const bounceSpeed =
+          enemy.userData.kind === "hopper" ? 5 : enemy.userData.kind === "gnome" ? 10 : 2.8;
+        const bounceHeight =
+          enemy.userData.kind === "hopper" ? 0.24 : enemy.userData.kind === "gnome" ? 0.035 : 0.1;
         enemy.userData.bounceGroup.position.y =
           Math.abs(Math.sin(elapsed * bounceSpeed + enemy.userData.floatOffset)) *
           bounceHeight;
@@ -1047,10 +1279,48 @@ function animate() {
       enemy.rotation.y = Math.atan2(toX, toZ);
       enemy.rotation.z = Math.sin(elapsed * 7 + enemy.userData.speed) * 0.08;
 
+      if (
+        enemy.userData.kind === "gnome" &&
+        distance < 4.5 &&
+        elapsed >= enemy.userData.nextAttackAt
+      ) {
+        enemy.userData.attackStartedAt = elapsed;
+        enemy.userData.nextAttackAt = elapsed + 3.2;
+        launchGnomeSpell(enemy, elapsed);
+      }
+
       if (distance < enemy.userData.hitRadius) {
         cubeHitStart = elapsed;
       }
     });
+  }
+
+  for (let i = gnomeSpells.length - 1; i >= 0; i -= 1) {
+    const spell = gnomeSpells[i];
+    const age = elapsed - spell.startedAt;
+    const target = new THREE.Vector3(
+      cubePosition.x,
+      getTerrainHeight(cubePosition.x, cubePosition.y) + 0.36,
+      cubePosition.y,
+    );
+    const towardTarget = target.sub(spell.mesh.position);
+
+    if (towardTarget.length() < 0.35) {
+      if (cubeHitStart < 0 || elapsed - cubeHitStart >= cubeHitDuration) {
+        cubeHitStart = elapsed;
+      }
+      scene.remove(spell.mesh);
+      gnomeSpells.splice(i, 1);
+      continue;
+    }
+
+    if (age >= 3) {
+      scene.remove(spell.mesh);
+      gnomeSpells.splice(i, 1);
+      continue;
+    }
+
+    spell.mesh.position.addScaledVector(towardTarget.normalize(), delta * 4.8);
   }
 
   const cubeX = cubePosition.x;
