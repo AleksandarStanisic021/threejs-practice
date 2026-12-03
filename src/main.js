@@ -523,9 +523,10 @@ const cubeShadow = new THREE.Mesh(
 cubeShadow.rotation.x = -Math.PI / 2;
 scene.add(cubeShadow);
 
-const enemyMaterial = new THREE.MeshBasicMaterial({ color: "#c92f45" });
-const enemyEyeMaterial = new THREE.MeshBasicMaterial({ color: "#ffdd75" });
-const enemyPupilMaterial = new THREE.MeshBasicMaterial({ color: "#250912" });
+const enemyMaterial = new THREE.MeshBasicMaterial({ color: "#f4b52d" });
+const enemyWindowMaterial = new THREE.MeshBasicMaterial({ color: "#244a70" });
+const enemyWheelMaterial = new THREE.MeshBasicMaterial({ color: "#252936" });
+const enemyTrimMaterial = new THREE.MeshBasicMaterial({ color: "#f7e9c4" });
 const enemySpawns = [
   new THREE.Vector2(-8, -8),
   new THREE.Vector2(8, -7),
@@ -533,24 +534,65 @@ const enemySpawns = [
 ];
 const enemies = enemySpawns.map((spawn, index) => {
   const enemy = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), enemyMaterial);
-  body.position.y = 0.575;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.78, 1.45), enemyMaterial);
+  body.position.y = 0.82;
   enemy.add(body);
 
-  for (const side of [-0.24, 0.24]) {
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.04), enemyEyeMaterial);
-    eye.position.set(side, 0.82, 0.59);
-    enemy.add(eye);
+  for (const side of [-1, 1]) {
+    for (const windowZ of [-0.42, 0, 0.42]) {
+      const sideWindow = new THREE.Mesh(
+        new THREE.BoxGeometry(0.035, 0.3, 0.32),
+        enemyWindowMaterial,
+      );
+      sideWindow.position.set(side * 1.115, 0.99, windowZ);
+      enemy.add(sideWindow);
+    }
 
-    const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.05), enemyPupilMaterial);
-    pupil.position.set(side, 0.82, 0.625);
-    enemy.add(pupil);
+    for (const wheelZ of [-0.43, 0.43]) {
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.2, 0.2, 0.12, 12),
+        enemyWheelMaterial,
+      );
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(side * 0.82, 0.37, wheelZ);
+      enemy.add(wheel);
+    }
   }
 
-  enemy.position.set(spawn.x, getTerrainHeight(spawn.x, spawn.y), spawn.y);
+  const windshield = new THREE.Mesh(
+    new THREE.BoxGeometry(0.9, 0.34, 0.04),
+    enemyWindowMaterial,
+  );
+  windshield.position.set(0, 0.99, 0.75);
+  enemy.add(windshield);
+
+  const frontBumper = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 0.12, 0.12),
+    enemyTrimMaterial,
+  );
+  frontBumper.position.set(0, 0.45, 0.76);
+  enemy.add(frontBumper);
+
+  for (const headlightX of [-0.78, 0.78]) {
+    const headlight = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.16, 0.05),
+      enemyTrimMaterial,
+    );
+    headlight.position.set(headlightX, 0.65, 0.75);
+    enemy.add(headlight);
+  }
+
+  const wingMaterial = new THREE.MeshBasicMaterial({ color: "#d3d8e2" });
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.08, 0.52), wingMaterial);
+  wing.position.set(0, 0.52, -0.08);
+  enemy.add(wing);
+
+  const spawnHeight = getTerrainHeight(spawn.x, spawn.y) + 1.7;
+  enemy.position.set(spawn.x, spawnHeight, spawn.y);
   enemy.scale.setScalar(index === 1 ? 0.72 : 0.68);
   enemy.userData.speed = 0.72 + index * 0.1;
   enemy.userData.spawn = spawn.clone();
+  enemy.userData.floatOffset = index * 2.1;
   enemy.userData.explodeAt = 5 + Math.random() * 8;
   enemy.userData.respawnAt = null;
   scene.add(enemy);
@@ -707,7 +749,11 @@ function animate() {
       createEnemyExplosion(enemy, elapsed);
     } else if (!enemy.visible && elapsed >= enemy.userData.respawnAt) {
       const spawn = enemy.userData.spawn;
-      enemy.position.set(spawn.x, getTerrainHeight(spawn.x, spawn.y), spawn.y);
+      enemy.position.set(
+        spawn.x,
+        getTerrainHeight(spawn.x, spawn.y) + 1.7,
+        spawn.y,
+      );
       enemy.visible = true;
       enemy.userData.explodeAt = elapsed + 5 + Math.random() * 8;
       enemy.userData.respawnAt = null;
@@ -746,11 +792,14 @@ function animate() {
         enemy.position.x += (toX / distance) * speed * delta;
         enemy.position.z += (toZ / distance) * speed * delta;
       }
-      enemy.position.y = getTerrainHeight(enemy.position.x, enemy.position.z);
+      enemy.position.y =
+        getTerrainHeight(enemy.position.x, enemy.position.z) +
+        1.7 +
+        Math.sin(elapsed * 3 + enemy.userData.floatOffset) * 0.16;
       enemy.rotation.y = Math.atan2(toX, toZ);
       enemy.rotation.z = Math.sin(elapsed * 7 + enemy.userData.speed) * 0.08;
 
-      if (distance < 0.88) {
+      if (distance < 1.1) {
         cubeHitStart = elapsed;
       }
     });
