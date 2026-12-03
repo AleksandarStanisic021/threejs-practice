@@ -536,16 +536,21 @@ const bugWingMaterial = new THREE.MeshBasicMaterial({
 function addBugLeg(bug, start, end) {
   const direction = new THREE.Vector3().subVectors(end, start);
   const length = direction.length();
+  const pivot = new THREE.Group();
+  pivot.position.copy(start);
+
   const leg = new THREE.Mesh(
     new THREE.CylinderGeometry(0.035, 0.05, length, 5),
     bugLegMaterial,
   );
-  leg.position.copy(start).add(end).multiplyScalar(0.5);
+  leg.position.copy(direction).multiplyScalar(0.5);
   leg.quaternion.setFromUnitVectors(
     new THREE.Vector3(0, 1, 0),
     direction.normalize(),
   );
-  bug.add(leg);
+  pivot.add(leg);
+  bug.add(pivot);
+  return pivot;
 }
 
 function createBug(spawn, index, flying) {
@@ -568,6 +573,7 @@ function createBug(spawn, index, flying) {
   head.scale.set(1, 0.82, 0.9);
   enemy.add(head);
 
+  const legs = [];
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(
       new THREE.SphereGeometry(0.075, 8, 6),
@@ -576,21 +582,27 @@ function createBug(spawn, index, flying) {
     eye.position.set(side * 0.14, 0.67, 0.58);
     enemy.add(eye);
 
-    addBugLeg(
-      enemy,
-      new THREE.Vector3(side * 0.2, 0.48, -0.28),
-      new THREE.Vector3(side * 0.48, 0.26, -0.4),
-    );
-    addBugLeg(
-      enemy,
-      new THREE.Vector3(side * 0.22, 0.43, -0.02),
-      new THREE.Vector3(side * 0.54, 0.22, -0.02),
-    );
-    addBugLeg(
-      enemy,
-      new THREE.Vector3(side * 0.2, 0.48, 0.22),
-      new THREE.Vector3(side * 0.48, 0.26, 0.38),
-    );
+    [
+      {
+        start: new THREE.Vector3(side * 0.2, 0.48, -0.28),
+        end: new THREE.Vector3(side * 0.48, 0.26, -0.4),
+      },
+      {
+        start: new THREE.Vector3(side * 0.22, 0.43, -0.02),
+        end: new THREE.Vector3(side * 0.54, 0.22, -0.02),
+      },
+      {
+        start: new THREE.Vector3(side * 0.2, 0.48, 0.22),
+        end: new THREE.Vector3(side * 0.48, 0.26, 0.38),
+      },
+    ].forEach(({ start, end }, legIndex) => {
+      legs.push({
+        mesh: addBugLeg(enemy, start, end),
+        phase:
+          (side === -1 ? 0 : Math.PI) +
+          (legIndex % 2 === 1 ? Math.PI : 0),
+      });
+    });
 
     const antennaBase = new THREE.Vector3(side * 0.08, 0.73, 0.55);
     const antennaTip = new THREE.Vector3(side * 0.2, 1.0, 0.76);
@@ -628,6 +640,7 @@ function createBug(spawn, index, flying) {
   enemy.userData.floatOffset = index * 2.1;
   enemy.userData.flying = flying;
   enemy.userData.wings = wings;
+  enemy.userData.legs = legs;
   enemy.userData.shellColor = shellColor;
   enemy.userData.hitRadius = flying ? 0.95 : 0.85;
   enemy.userData.explodeAt = 5 + Math.random() * 8;
@@ -796,6 +809,14 @@ function animate() {
   }
 
   enemies.forEach((enemy) => {
+    if (enemy.visible) {
+      const legSwing = enemy.userData.flying ? 0.22 : 0.58;
+      const legSpeed = enemy.userData.flying ? 13 : 10;
+      enemy.userData.legs.forEach(({ mesh, phase }) => {
+        mesh.rotation.y = Math.sin(elapsed * legSpeed + phase) * legSwing;
+      });
+    }
+
     enemy.userData.wings.forEach(({ mesh, side }) => {
       mesh.rotation.z = side * Math.sin(elapsed * 18 + enemy.userData.floatOffset) * 0.45;
     });
