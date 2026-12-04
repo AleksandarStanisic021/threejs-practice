@@ -577,6 +577,7 @@ function registerEnemy(enemy, spawn, index, {
   enemy.userData.shellColor = color;
   enemy.userData.hitRadius = hitRadius;
   enemy.userData.kind = kind;
+  enemy.userData.moving = false;
   enemy.userData.respawnAt = null;
   scene.add(enemy);
   return enemy;
@@ -1140,56 +1141,32 @@ if (gnomeEnemies.length > 0) {
         fallback.clear();
         fallback.add(sourceModel.clone(true), staffArm);
 
-        const limbMaterial = new THREE.MeshBasicMaterial({ color: "#49333b" });
-        const robeMaterial = new THREE.MeshBasicMaterial({
-          color: enemy.userData.shellColor,
-        });
-        const limbFrontZ = Math.min(modelDepth * 0.5, 0.32) + 0.035;
-        const legSpacing = Math.min(modelWidth * 0.17, 0.2);
+        const bootMaterial = new THREE.MeshBasicMaterial({ color: "#49333b" });
         const legPivots = [-1, 1].map((side) => {
           const pivot = new THREE.Group();
-          pivot.position.set(side * legSpacing, 0.38, limbFrontZ);
+          pivot.position.set(side * Math.min(modelWidth * 0.14, 0.18), 0.34, 0);
 
           const leg = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.065, 0.18, 4, 8),
-            limbMaterial,
+            new THREE.CapsuleGeometry(0.06, 0.19, 4, 8),
+            bootMaterial,
           );
-          leg.position.y = -0.12;
+          leg.position.y = -0.14;
           pivot.add(leg);
 
           const boot = new THREE.Mesh(
-            new THREE.SphereGeometry(0.11, 9, 7),
-            limbMaterial,
+            new THREE.SphereGeometry(0.105, 8, 6),
+            bootMaterial,
           );
-          boot.position.set(0, -0.3, 0.055);
-          boot.scale.set(0.9, 0.6, 1.35);
+          boot.position.set(0, -0.29, 0.08);
+          boot.scale.set(0.9, 0.55, 1.35);
           pivot.add(boot);
           fallback.add(pivot);
+
           return { mesh: pivot, phase: side < 0 ? 0 : Math.PI };
         });
 
-        const freeArm = new THREE.Group();
-        freeArm.position.set(-Math.min(modelWidth * 0.3, 0.38), 1.02, limbFrontZ);
-        const sleeve = new THREE.Mesh(
-          new THREE.CapsuleGeometry(0.085, 0.2, 4, 8),
-          robeMaterial,
-        );
-        sleeve.position.y = -0.13;
-        freeArm.add(sleeve);
-
-        const hand = new THREE.Mesh(
-          new THREE.SphereGeometry(0.085, 8, 6),
-          limbMaterial,
-        );
-        hand.position.set(0, -0.33, 0.025);
-        freeArm.add(hand);
-        fallback.add(freeArm);
-
         enemy.userData.legPivots = legPivots;
-        enemy.userData.armPivots = [
-          { mesh: freeArm, phase: 0 },
-          { mesh: staffArm, phase: Math.PI },
-        ];
+        enemy.userData.armPivots = [{ mesh: staffArm, phase: Math.PI }];
         enemy.userData.loadedModel = fallback.children[0];
       });
     },
@@ -1388,11 +1365,21 @@ function animate() {
 
       if (enemy.userData.kind === "gnome") {
         const gaitPhase = elapsed * 10 + enemy.userData.floatOffset;
+        const movementAmount = enemy.userData.moving ? 1 : 0;
         enemy.userData.legPivots.forEach(({ mesh, phase }) => {
-          mesh.rotation.x = Math.sin(gaitPhase + phase) * 0.42;
+          const idleSwing = Math.sin(elapsed * 2 + phase) * 0.025;
+          const target = Math.sin(gaitPhase + phase) * 0.52 * movementAmount + idleSwing;
+          mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, target, 0.16);
+          mesh.rotation.z = THREE.MathUtils.lerp(
+            mesh.rotation.z,
+            Math.sin(gaitPhase + phase) * 0.08 * movementAmount,
+            0.16,
+          );
         });
         enemy.userData.armPivots.forEach(({ mesh, phase }) => {
-          mesh.rotation.x = Math.sin(gaitPhase + phase) * 0.38;
+          if (mesh === enemy.userData.staffArm) return;
+          const target = Math.sin(gaitPhase + phase) * 0.22 * movementAmount;
+          mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, target, 0.16);
         });
 
         const attackAge = elapsed - enemy.userData.attackStartedAt;
@@ -1401,21 +1388,27 @@ function animate() {
         if (attackAge >= 0 && attackAge < 0.8) {
           const attackProgress = attackAge / 0.8;
           enemy.userData.staffArm.rotation.x =
-            Math.sin(gaitPhase + Math.PI) * 0.38 -
-            Math.sin(attackProgress * Math.PI) * 1.15;
+            -Math.sin(attackProgress * Math.PI) * 0.95;
         } else if (attackAge >= 0.8) {
           enemy.userData.attackStartedAt = -10;
+          enemy.userData.staffArm.rotation.x =
+            THREE.MathUtils.lerp(enemy.userData.staffArm.rotation.x, 0, 0.16);
         }
       }
 
       if (enemy.userData.bounceGroup) {
-        const bounceSpeed =
-          enemy.userData.kind === "hopper" ? 5 : enemy.userData.kind === "gnome" ? 10 : 2.8;
-        const bounceHeight =
-          enemy.userData.kind === "hopper" ? 0.24 : enemy.userData.kind === "gnome" ? 0.035 : 0.1;
+        const bounceSpeed = enemy.userData.kind === "hopper" ? 5 : 2.8;
+        const bounceHeight = enemy.userData.kind === "hopper" ? 0.24 : 0.1;
+        if (enemy.userData.kind === "gnome") {
+          enemy.userData.bounceGroup.position.y =
+            enemy.userData.moving
+              ? Math.sin(elapsed * 7 + enemy.userData.floatOffset) * 0.025
+              : THREE.MathUtils.lerp(enemy.userData.bounceGroup.position.y, 0, 0.12);
+        } else {
         enemy.userData.bounceGroup.position.y =
           Math.abs(Math.sin(elapsed * bounceSpeed + enemy.userData.floatOffset)) *
           bounceHeight;
+        }
       }
     }
 
@@ -1461,6 +1454,7 @@ function animate() {
       const toX = cubePosition.x - enemyX;
       const toZ = cubePosition.y - enemyZ;
       const distance = Math.hypot(toX, toZ);
+      enemy.userData.moving = distance > enemy.userData.hitRadius;
 
       if (distance > 0.04) {
         const speed = enemy.userData.speed;
