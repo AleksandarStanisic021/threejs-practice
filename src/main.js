@@ -577,7 +577,6 @@ function registerEnemy(enemy, spawn, index, {
   enemy.userData.shellColor = color;
   enemy.userData.hitRadius = hitRadius;
   enemy.userData.kind = kind;
-  enemy.userData.explodeAt = 5 + Math.random() * 8;
   enemy.userData.respawnAt = null;
   scene.add(enemy);
   return enemy;
@@ -1424,9 +1423,7 @@ function animate() {
       mesh.rotation.z = side * Math.sin(elapsed * 18 + enemy.userData.floatOffset) * 0.45;
     });
 
-    if (enemy.visible && elapsed >= enemy.userData.explodeAt) {
-      createEnemyExplosion(enemy, elapsed);
-    } else if (!enemy.visible && elapsed >= enemy.userData.respawnAt) {
+    if (!enemy.visible && elapsed >= enemy.userData.respawnAt) {
       const spawn = enemy.userData.spawn;
       enemy.position.set(
         spawn.x,
@@ -1434,7 +1431,6 @@ function animate() {
         spawn.y,
       );
       enemy.visible = true;
-      enemy.userData.explodeAt = elapsed + 5 + Math.random() * 8;
       enemy.userData.respawnAt = null;
     }
   });
@@ -1490,7 +1486,7 @@ function animate() {
       }
 
       if (distance < enemy.userData.hitRadius) {
-        cubeHitStart = elapsed;
+        createEnemyExplosion(enemy, elapsed);
       }
     });
   }
