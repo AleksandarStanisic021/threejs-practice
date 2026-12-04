@@ -1139,34 +1139,35 @@ if (gnomeEnemies.length > 0) {
           }
         });
         fallback.clear();
-        fallback.add(sourceModel.clone(true), staffArm);
+        const model = sourceModel.clone(true);
+        fallback.add(model, staffArm);
 
-        const bootMaterial = new THREE.MeshBasicMaterial({ color: "#49333b" });
-        const legPivots = [-1, 1].map((side) => {
-          const pivot = new THREE.Group();
-          pivot.position.set(side * Math.min(modelWidth * 0.14, 0.18), 0.34, 0);
+        const mixer = sourceModel.animations.length > 0
+          ? new THREE.AnimationMixer(model)
+          : null;
+        let modelAction = null;
+        if (mixer) {
+          modelAction = mixer.clipAction(sourceModel.animations[0]);
+          modelAction.play();
+        }
 
-          const leg = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.06, 0.19, 4, 8),
-            bootMaterial,
-          );
-          leg.position.y = -0.14;
-          pivot.add(leg);
-
-          const boot = new THREE.Mesh(
-            new THREE.SphereGeometry(0.105, 8, 6),
-            bootMaterial,
-          );
-          boot.position.set(0, -0.29, 0.08);
-          boot.scale.set(0.9, 0.55, 1.35);
-          pivot.add(boot);
-          fallback.add(pivot);
-
-          return { mesh: pivot, phase: side < 0 ? 0 : Math.PI };
+        const bones = [];
+        model.traverse((object) => {
+          if (object.isBone) bones.push(object);
+        });
+        const legBones = bones.filter((bone) => {
+          const name = bone.name.toLowerCase();
+          return /leg|thigh|calf|foot|shin/.test(name);
         });
 
-        enemy.userData.legPivots = legPivots;
+        enemy.userData.legPivots = legBones.map((bone, boneIndex) => ({
+          mesh: bone,
+          phase: boneIndex % 2 === 0 ? 0 : Math.PI,
+        }));
         enemy.userData.armPivots = [{ mesh: staffArm, phase: Math.PI }];
+        enemy.userData.modelMixer = mixer;
+        enemy.userData.modelAction = modelAction;
+        enemy.userData.modelHasSkeleton = legBones.length > 0;
         enemy.userData.loadedModel = fallback.children[0];
       });
     },
@@ -1366,16 +1367,16 @@ function animate() {
       if (enemy.userData.kind === "gnome") {
         const gaitPhase = elapsed * 10 + enemy.userData.floatOffset;
         const movementAmount = enemy.userData.moving ? 1 : 0;
-        enemy.userData.legPivots.forEach(({ mesh, phase }) => {
-          const idleSwing = Math.sin(elapsed * 2 + phase) * 0.025;
-          const target = Math.sin(gaitPhase + phase) * 0.52 * movementAmount + idleSwing;
-          mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, target, 0.16);
-          mesh.rotation.z = THREE.MathUtils.lerp(
-            mesh.rotation.z,
-            Math.sin(gaitPhase + phase) * 0.08 * movementAmount,
-            0.16,
-          );
-        });
+        if (enemy.userData.modelMixer) {
+          enemy.userData.modelMixer.timeScale =
+            movementAmount > 0 ? 1 : 0.35;
+          enemy.userData.modelMixer.update(delta);
+        } else if (!enemy.userData.modelAction) {
+          enemy.userData.legPivots.forEach(({ mesh, phase }) => {
+            const target = Math.sin(gaitPhase + phase) * 0.22 * movementAmount;
+            mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, target, 0.16);
+          });
+        }
         enemy.userData.armPivots.forEach(({ mesh, phase }) => {
           if (mesh === enemy.userData.staffArm) return;
           const target = Math.sin(gaitPhase + phase) * 0.22 * movementAmount;
